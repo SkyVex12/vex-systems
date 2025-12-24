@@ -1,0 +1,182 @@
+{
+  "name": "Lead Intake + Qualification (Portfolio)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "WebhookLead",
+      "name": "Webhook (Lead)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "email",
+              "value": "={{$json[\"lead\"][\"email\"] || $json[\"email\"]}}"
+            },
+            {
+              "name": "name",
+              "value": "={{$json[\"lead\"][\"name\"] || $json[\"name\"]}}"
+            },
+            {
+              "name": "message",
+              "value": "={{$json[\"message\"] || $json[\"lead\"][\"message\"]}}"
+            },
+            {
+              "name": "source",
+              "value": "={{$json[\"source\"] || $json[\"utm\"]?.[\"source\"] || \"portfolio\"}}"
+            }
+          ]
+        }
+      },
+      "id": "Normalize",
+      "name": "Normalize Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonParameters": true,
+        "bodyParametersJson": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are a sales ops assistant. Extract a concise structured lead brief. Return ONLY valid JSON.\"}, {\"role\": \"user\", \"content\": \"Lead email: {{$json.email}}\\\\nName: {{$json.name}}\\\\nMessage: {{$json.message}}\\\\nSource: {{$json.source}}\\\\n\\\\nReturn JSON: {\\\"intent\\\":\\\"...\\\",\\\"problem_summary\\\":\\\"...\\\",\\\"desired_outcome\\\":\\\"...\\\",\\\"systems\\\":[],\\\"missing_questions\\\":[],\\\"priority\\\":\\\"low|medium|high\\\"}\"}], \"temperature\": 0.2}"
+      },
+      "id": "OpenAIQualify",
+      "name": "OpenAI - Qualify Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        780,
+        300
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "__REPLACE__",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "keepOnlySet": false,
+        "values": {
+          "string": [
+            {
+              "name": "qualification_json",
+              "value": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}"
+            }
+          ]
+        }
+      },
+      "id": "Extract",
+      "name": "Extract JSON String",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.API_BASE_URL || \"http://api:8000\"}}/v1/leads/upsert",
+        "method": "POST",
+        "jsonParameters": true,
+        "sendBody": true,
+        "contentType": "json",
+        "bodyParametersJson": "={{JSON.stringify({email: $json.email, name: $json.name, source: $json.source, meta: {message: $json.message, qualification: $json.qualification_json}})}}"
+      },
+      "id": "UpsertLead",
+      "name": "API - Upsert Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1260,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Lead)": {
+      "main": [
+        [
+          {
+            "node": "Normalize Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Fields": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Qualify Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Qualify Lead": {
+      "main": [
+        [
+          {
+            "node": "Extract JSON String",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract JSON String": {
+      "main": [
+        [
+          {
+            "node": "API - Upsert Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionTimeout": 300
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "versionId": "21cbfcf3-6a9d-4162-8b74-7efd06fa87fe"
+}

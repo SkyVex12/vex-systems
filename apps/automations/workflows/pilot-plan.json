@@ -1,0 +1,138 @@
+{
+  "name": "Pilot Plan Generator (Portfolio)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pilot-plan",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "WebhookPilot",
+      "name": "Webhook (Pilot Plan)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonParameters": true,
+        "bodyParametersJson": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are a senior automation consultant. Create a concise pilot plan. Return markdown.\"}, {\"role\": \"user\", \"content\": \"Client context:\\\\n{{$json}}\\\\n\\\\nCreate: Scope, Assumptions, Timeline (Week 1-2), Deliverables, Risks, Next Steps.\"}], \"temperature\": 0.3}"
+      },
+      "id": "OpenAIPilot",
+      "name": "OpenAI - Draft Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        560,
+        300
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "__REPLACE__",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "pilot_plan_md",
+              "value": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}"
+            }
+          ]
+        }
+      },
+      "id": "PlanText",
+      "name": "Extract Plan",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.API_BASE_URL || \"http://api:8000\"}}/v1/automations/callback",
+        "method": "POST",
+        "jsonParameters": true,
+        "sendBody": true,
+        "contentType": "json",
+        "bodyParametersJson": "={{JSON.stringify({workflow:\"pilot-plan\", status:\"success\", input:$json, output:{pilot_plan_md:$json.pilot_plan_md}})}}"
+      },
+      "id": "Callback",
+      "name": "API - Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1040,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Pilot Plan)": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Draft Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Draft Plan": {
+      "main": [
+        [
+          {
+            "node": "Extract Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Plan": {
+      "main": [
+        [
+          {
+            "node": "API - Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionTimeout": 300
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "versionId": "54bd1c87-eec8-4665-8646-5db7477b8155"
+}

@@ -1,0 +1,65 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      - POSTGRES_USER=portfolio
+      - POSTGRES_PASSWORD=portfolio
+      - POSTGRES_DB=portfolio
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./apps/api
+    environment:
+      - APP_ENV=${APP_ENV:-dev}
+      - BASE_URL=${BASE_URL:-http://localhost:8000}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4.1-mini}
+      - WEBHOOK_SHARED_SECRET=${WEBHOOK_SHARED_SECRET:-change-me}
+      - DATABASE_URL=${DATABASE_URL:-postgresql+psycopg2://portfolio:portfolio@db:5432/portfolio}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+
+  web:
+    build:
+      context: ./apps/web
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - RESUME_BUILDER_BACKEND_URL=http://api:8000
+      - NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL:-http://localhost:3000}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4.1-mini}
+      - API_BASE_URL=${API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+  n8n:
+    image: n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-admin}
+      - GENERIC_TIMEZONE=America/New_York
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./apps/automations/workflows:/workflows:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  n8n_data:

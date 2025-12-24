@@ -1,0 +1,214 @@
+{
+  "name": "Follow-up Sequence (Portfolio)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "followup-start",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "WebhookFU",
+      "name": "Webhook (Follow-up Start)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 24,
+        "unit": "hours"
+      },
+      "id": "Wait1",
+      "name": "Wait 24h",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.replied || false}}",
+              "operation": "isFalse"
+            }
+          ]
+        }
+      },
+      "id": "IfNoReply1",
+      "name": "IF Not Replied",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonParameters": true,
+        "bodyParametersJson": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"Write a short, friendly follow-up email. Return only the email body.\"}, {\"role\": \"user\", \"content\": \"Context:\\\\n{{$json}}\\\\n\\\\nWrite follow-up #1 (max 90 words).\"}], \"temperature\": 0.4}"
+      },
+      "id": "OpenAIFU1",
+      "name": "OpenAI - Follow-up #1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        980,
+        220
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "__REPLACE__",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{$env.API_BASE_URL || \"http://api:8000\"}}/v1/automations/callback",
+        "method": "POST",
+        "jsonParameters": true,
+        "sendBody": true,
+        "contentType": "json",
+        "bodyParametersJson": "={{JSON.stringify({workflow:\"followup\", status:\"success\", input:$json, output:{followup1:$json[\"choices\"][0][\"message\"][\"content\"]}})}}"
+      },
+      "id": "LogFU1",
+      "name": "API - Log Follow-up #1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 72,
+        "unit": "hours"
+      },
+      "id": "Wait3d",
+      "name": "Wait 3d",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        980,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.replied || false}}",
+              "operation": "isFalse"
+            }
+          ]
+        }
+      },
+      "id": "IfNoReply2",
+      "name": "IF Still Not Replied",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        380
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Follow-up Start)": {
+      "main": [
+        [
+          {
+            "node": "Wait 24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 24h": {
+      "main": [
+        [
+          {
+            "node": "IF Not Replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Not Replied": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Follow-up #1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 3d",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Follow-up #1": {
+      "main": [
+        [
+          {
+            "node": "API - Log Follow-up #1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 3d": {
+      "main": [
+        [
+          {
+            "node": "IF Still Not Replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionTimeout": 300
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "versionId": "a9cf337b-f300-4c6b-b0a9-35447d58d2e1"
+}
